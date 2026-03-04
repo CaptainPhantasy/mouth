@@ -4,6 +4,7 @@ This module provides text formatting for STT transcripts with:
 - Basic single-pass dictionary replacement (legacy)
 - Enhanced multi-pass formatting with phonetic aliases
 - 10x Robust Vibe Coding formatter with context detection
+- Persistent adaptive learning from user corrections
 
 To use the 10x robust formatter (recommended):
     from src.service.formatter import Formatter
@@ -13,8 +14,12 @@ To use basic formatting only:
     formatter = Formatter(use_vibe=False)
 """
 import re
+import logging
 from typing import Dict, Optional
-from src.db.repository import DictionaryRepository
+from sqlalchemy.orm import Session
+from src.db.repository import DictionaryRepository, AdaptiveCorrectionRepository
+
+logger = logging.getLogger('My_Whisper.formatter')
 
 # Feature flags
 USE_ENHANCED_FORMATTER = True
@@ -35,30 +40,47 @@ class Formatter:
         result = formatter.format("super fluid python")
     """
     
-    def __init__(self, use_vibe: Optional[bool] = None):
+    def __init__(self, use_vibe: Optional[bool] = None, session: Optional[Session] = None):
         """Initialize formatter.
-        
+
         Args:
             use_vibe: If True, use 10x robust vibe formatter.
                      If None, uses USE_VIBE_FORMATTER setting.
+            session: SQLAlchemy session for adaptive learning persistence.
         """
         self._use_vibe = use_vibe if use_vibe is not None else USE_VIBE_FORMATTER
+        self._session = session
         self._regex_cache: Optional[re.Pattern] = None
         self._replacement_map: Dict[str, str] = {}
         self._cache_valid = False
         self._vibe_formatter = None
-        
+        self._adaptive_repo = None
+
+        if self._session:
+            self._adaptive_repo = AdaptiveCorrectionRepository(self._session)
+
         if self._use_vibe:
             self._init_vibe_formatter()
     
     def _init_vibe_formatter(self):
-        """Initialize the 10x robust vibe formatter."""
+        """Initialize the 10x robust vibe formatter with persistent adaptive corrections."""
         try:
             from src.service.vibe_formatter import EnhancedVibeFormatter
-            
+
             # Load user dictionary from database
             user_dict = self._load_user_dictionary()
             self._vibe_formatter = EnhancedVibeFormatter(user_dictionary=user_dict)
+
+            # Boot-time load: populate adaptive dictionary from DB
+            if self._adaptive_repo:
+                try:
+                    active = self._adaptive_repo.get_active_corrections(min_frequency=2)
+                    for correction in active:
+                        self._vibe_formatter._adaptive_dictionary[correction.pattern] = correction.replacement
+                    if active:
+                        logger.info(f"Loaded {len(active)} adaptive corrections from DB")
+                except Exception as e:
+                    logger.warning(f"Failed to load adaptive corrections: {e}")
         except ImportError:
             # Fallback if vibe_formatter not available
             self._use_vibe = False
@@ -176,20 +198,67 @@ class Formatter:
         return text.strip()
     
     def learn_from_correction(self, original: str, corrected: str) -> bool:
-        """Learn from user correction for adaptive improvement.
-        
+        """Learn from user correction for adaptive improvement (in-memory only).
+
         Only available when using vibe formatter.
-        
+
         Args:
             original: Original formatted text
             corrected: User-corrected text
-            
+
         Returns:
             True if a pattern was learned, False otherwise
         """
         if self._use_vibe and self._vibe_formatter:
             result = self._vibe_formatter.learn_from_correction(original, corrected)
             return result is not None
+        return False
+
+    def persist_correction(self, original: str, corrected: str) -> bool:
+        """Learn from correction AND persist to database.
+
+        This is the primary entry point for the adaptive learning pipeline.
+        It updates both the in-memory dictionary and the persistent DB store.
+
+        Args:
+            original: Original formatted text
+            corrected: User-corrected text
+
+        Returns:
+            True if correction was recorded
+        """
+        if original == corrected:
+            return False
+
+        # In-memory learning
+        self.learn_from_correction(original, corrected)
+
+        # Persist to DB
+        if self._adaptive_repo:
+            try:
+                # Extract simple word-level pattern
+                orig_words = set(original.lower().split())
+                corr_words = set(corrected.lower().split())
+                removed = orig_words - corr_words
+                added = corr_words - orig_words
+
+                pattern = None
+                replacement = None
+                if len(removed) == 1 and len(added) == 1:
+                    pattern = removed.pop()
+                    replacement = added.pop()
+
+                self._adaptive_repo.record_correction(
+                    original=original,
+                    corrected=corrected,
+                    pattern=pattern,
+                    replacement=replacement,
+                )
+                logger.info(f"Persisted correction: '{pattern}' -> '{replacement}'")
+                return True
+            except Exception as e:
+                logger.error(f"Failed to persist correction: {e}")
+                return False
         return False
     
     def get_stats(self) -> Dict:

@@ -5,8 +5,9 @@ from pathlib import Path
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 
-from src.config import BACKUP_DIR, DB_PATH, BACKUP_CRON, CLEANUP_CRON, ensure_directories, get_logger
-from src.db.models import get_session, cleanup_old_history
+from src.config import BACKUP_DIR, DB_PATH, BACKUP_CRON, CLEANUP_CRON, CONSOLIDATION_CRON, ensure_directories, get_logger
+from src.db.models import get_session, cleanup_old_history, Dictionary, DictionarySource
+from src.db.repository import AdaptiveCorrectionRepository
 
 logger = get_logger('scheduler')
 
@@ -37,10 +38,18 @@ class Scheduler:
             id="history_cleanup",
             name="History Cleanup"
         )
-        
+
+        # Hourly adaptive correction consolidation
+        self.scheduler.add_job(
+            self._consolidate_adaptive_corrections,
+            CronTrigger.from_crontab(CONSOLIDATION_CRON),
+            id="adaptive_consolidation",
+            name="Adaptive Correction Consolidation"
+        )
+
         self.scheduler.start()
         self._started = True
-        logger.info("Scheduler started: backup at 12:00, cleanup at 03:00")
+        logger.info("Scheduler started: backup at 12:00, cleanup at 03:00, consolidation hourly")
     
     def stop(self) -> None:
         """Stop the scheduler."""
@@ -84,6 +93,40 @@ class Scheduler:
         except Exception as e:
             logger.error(f"Cleanup failed: {e}")
     
+    def _consolidate_adaptive_corrections(self) -> None:
+        """Promote high-confidence adaptive corrections to permanent dictionary."""
+        try:
+            session = get_session()
+            repo = AdaptiveCorrectionRepository(session)
+            promotable = repo.get_promotable(min_frequency=10, min_confidence=0.8)
+
+            promoted = 0
+            for correction in promotable:
+                # Check if already in dictionary
+                existing = session.query(Dictionary).filter_by(
+                    phrase=correction.pattern
+                ).first()
+                if existing:
+                    repo.delete(correction.id)
+                    continue
+
+                # Create permanent dictionary entry
+                entry = Dictionary(
+                    phrase=correction.pattern,
+                    replacement=correction.replacement,
+                    source=DictionarySource.USER_EDITS,
+                    manualEntry=False,
+                )
+                session.add(entry)
+                repo.delete(correction.id)
+                promoted += 1
+
+            session.commit()
+            if promoted:
+                logger.info(f"Promoted {promoted} adaptive corrections to dictionary")
+        except Exception as e:
+            logger.error(f"Adaptive consolidation failed: {e}")
+
     def run_now(self, job_id: str) -> None:
         """Run a job immediately."""
         job = self.scheduler.get_job(job_id)

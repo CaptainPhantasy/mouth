@@ -82,6 +82,26 @@ class Notes(Base):
     synced = Column(Boolean, default=True)  # Always true for local-only
     isDeleted = Column(Boolean, default=False)
 
+class AdaptiveCorrection(Base):
+    """Adaptive corrections learned from user edits."""
+    __tablename__ = "AdaptiveCorrections"
+
+    id = Column(Integer, primary_key=True)
+    original_text = Column(Text, nullable=False)
+    corrected_text = Column(Text, nullable=False)
+    pattern = Column(String(255))
+    replacement = Column(String(255))
+    frequency = Column(Integer, default=1)
+    confidence = Column(Float, default=0.5)
+    source = Column(String(50), default="user_correction")
+    createdAt = Column(DateTime, default=datetime.utcnow)
+    updatedAt = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    __table_args__ = (
+        Index('ix_adaptive_pattern', 'pattern'),
+    )
+
+
 class Setting(Base):
     """Application settings key-value store."""
     __tablename__ = "Settings"

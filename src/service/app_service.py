@@ -4,11 +4,16 @@ import uuid
 import os
 import wave
 import tempfile
+import threading
 from pathlib import Path
 from typing import Optional, List, Callable
 import pyperclip
 
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+# Add the project root to path if not already there
+script_dir = Path(__file__).parent.parent.parent.resolve()
+script_dir_str = str(script_dir)
+if script_dir_str not in sys.path:
+    sys.path.insert(0, script_dir_str)
 
 from src.config import APP_NAME, APP_VERSION, ensure_directories, setup_logging, get_logger
 from src.db.models import init_db, get_session, History
@@ -47,10 +52,13 @@ class MyWhisperService:
         self.dict_repo = DictionaryRepository(self.session)
         
         self.transcriber = Transcriber(
-            model_name=self.settings.get("default_model", "base")
+            model_name=self.settings.get("default_model", "small")
         )
-        self.formatter = Formatter()
+        self.formatter = Formatter(session=self.session)
         self.audio_capture = AudioCapture(on_level_callback=self._on_audio_level)
+
+        # Prime the transcriber with user dictionary terms for vocabulary biasing
+        self._prime_transcriber_vocabulary()
         
         self.is_recording = False
         self._audio_level = 0.0
@@ -78,6 +86,38 @@ class MyWhisperService:
         # Load favorite hotkeys
         self._load_favorite_hotkeys()
     
+    def _prime_transcriber_vocabulary(self):
+        """Feed user dictionary terms into the transcriber's initial_prompt.
+
+        This is the key accuracy lever: Whisper's decoder is biased by the
+        initial_prompt. By feeding it terms from the user's dictionary, recent
+        history, and project-specific vocabulary, Whisper will *hear* those
+        terms correctly instead of guessing common English words.
+        """
+        try:
+            # Collect terms from user dictionary
+            extra_terms = []
+            entries = self.dict_repo.get_all_enabled()
+            for entry in entries:
+                extra_terms.append(entry.replacement)
+                if entry.phrase != entry.replacement:
+                    extra_terms.append(entry.phrase)
+
+            # Collect terms from recent history (last 5 transcripts)
+            recent_context = None
+            recent = self.history_repo.get_recent(limit=5)
+            if recent:
+                texts = [r.formattedText or r.asrText for r in recent if r.asrText]
+                recent_context = " ".join(texts[-2:]) if texts else None
+
+            self.transcriber.set_extra_vocabulary(
+                terms=extra_terms,
+                recent_context=recent_context,
+            )
+            self.logger.info(f"Primed transcriber with {len(extra_terms)} extra vocabulary terms")
+        except Exception as e:
+            self.logger.warning(f"Failed to prime transcriber vocabulary: {e}")
+
     def _on_audio_level(self, level: float):
         """Handle audio level updates."""
         self._audio_level = level
@@ -213,6 +253,9 @@ class MyWhisperService:
                 pyperclip.copy(formatted_text)
                 self.logger.info(f"Copied: {formatted_text[:50]}...")
             
+            # Start clipboard-delta correction detection
+            self._watch_for_correction(formatted_text)
+
             # Save to history
             record = self.history_repo.create(
                 uuid=str(uuid.uuid4()),
@@ -229,7 +272,10 @@ class MyWhisperService:
             # Refresh overlay
             if self.overlay:
                 self.overlay.refresh()
-            
+
+            # Re-prime vocabulary with fresh context for next transcription
+            self._prime_transcriber_vocabulary()
+
             self.logger.info(f"Saved to history (ID: {record.id})")
             
         except Exception as e:
@@ -240,6 +286,36 @@ class MyWhisperService:
                 os.unlink(self._current_audio_path)
                 self._current_audio_path = None
     
+    def _watch_for_correction(self, injected_text: str):
+        """Watch clipboard for user corrections after injection.
+
+        Starts a 4-second daemon thread that checks if the user corrected
+        the injected text (via copy). If the clipboard differs but has >40%
+        word overlap, it's treated as a correction and fed to the learning pipeline.
+        """
+        def _check():
+            import time
+            time.sleep(4)
+            try:
+                clipboard = pyperclip.paste()
+                if not clipboard or clipboard == injected_text:
+                    return
+
+                # Check word overlap — must be >40% to be a correction (not unrelated copy)
+                orig_words = set(injected_text.lower().split())
+                clip_words = set(clipboard.lower().split())
+                if not orig_words:
+                    return
+                overlap = len(orig_words & clip_words) / len(orig_words)
+                if overlap > 0.4:
+                    self.formatter.persist_correction(injected_text, clipboard)
+                    self.logger.info(f"Clipboard correction detected (overlap={overlap:.0%})")
+            except Exception as e:
+                self.logger.debug(f"Clipboard correction check failed: {e}")
+
+        t = threading.Thread(target=_check, daemon=True)
+        t.start()
+
     def assign_favorite_hotkey(self, transcript_id: int, hotkey: str, label: str):
         """Assign a hotkey to a favorite transcript."""
         transcript = self.session.query(History).filter_by(id=transcript_id).first()

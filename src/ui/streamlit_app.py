@@ -967,7 +967,29 @@ elif page == "History":
                 tabs = st.tabs(["Formatted Text", "Original Text", "Metadata", "Actions"])
                 
                 with tabs[0]:
-                    st.write(item.formattedText or item.asrText)
+                    current_text = item.formattedText or item.asrText
+                    edited = st.text_area(
+                        "Edit formatted text",
+                        value=current_text,
+                        key=f"edit_formatted_{item.id}",
+                        height=150,
+                        label_visibility="collapsed",
+                    )
+                    if st.button("Save & Learn", key=f"save_learn_{item.id}"):
+                        if edited != current_text:
+                            original_text = current_text
+                            item.formattedText = edited
+                            session.commit()
+                            # Feed correction to adaptive learning
+                            try:
+                                fmt = Formatter(session=session)
+                                fmt.persist_correction(original_text, edited)
+                                st.toast("Saved & learned correction!")
+                            except Exception:
+                                st.toast("Saved (learning unavailable)")
+                            st.rerun()
+                        else:
+                            st.toast("No changes to save")
                 
                 with tabs[1]:
                     st.code(item.asrText, language=None)

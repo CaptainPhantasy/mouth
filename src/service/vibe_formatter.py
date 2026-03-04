@@ -191,6 +191,91 @@ PHONETIC_ALIASES: Dict[str, str] = {
     'os x': 'OS X',
     'os ten': 'OS X',
     'darwin': 'Darwin',
+
+    # -------------------------------------------------------------------------
+    # Databases & data stores
+    # -------------------------------------------------------------------------
+    'post gress': 'PostgreSQL',
+    'postgres': 'PostgreSQL',
+    'postgresql': 'PostgreSQL',
+    'my sequel': 'MySQL',
+    'mysql': 'MySQL',
+    'mongo d b': 'MongoDB',
+    'mongo': 'MongoDB',
+    'mongodb': 'MongoDB',
+    'redis': 'Redis',
+    'sq lite': 'SQLite',
+    'sqlite': 'SQLite',
+    'elastic search': 'Elasticsearch',
+    'elasticsearch': 'Elasticsearch',
+
+    # -------------------------------------------------------------------------
+    # AI / ML ecosystem
+    # -------------------------------------------------------------------------
+    'torch': 'torch',
+    'pie torch': 'PyTorch',
+    'pytorch': 'PyTorch',
+    'tensor flow': 'TensorFlow',
+    'tensorflow': 'TensorFlow',
+    'hugging face': 'Hugging Face',
+    'langchain': 'LangChain',
+    'lang chain': 'LangChain',
+    'open ai': 'OpenAI',
+    'openai': 'OpenAI',
+    'anthropic': 'Anthropic',
+    'claude': 'Claude',
+    'c translate': 'CTranslate2',
+
+    # -------------------------------------------------------------------------
+    # Networking / protocols
+    # -------------------------------------------------------------------------
+    'h t t p': 'HTTP',
+    'http': 'HTTP',
+    'h t t p s': 'HTTPS',
+    'https': 'HTTPS',
+    's s h': 'SSH',
+    'ssh': 'SSH',
+    's s l': 'SSL',
+    'ssl': 'SSL',
+    't l s': 'TLS',
+    'tls': 'TLS',
+    'o auth': 'OAuth',
+    'oauth': 'OAuth',
+    'j w t': 'JWT',
+    'jwt': 'JWT',
+    'rest': 'REST',
+    'graph q l': 'GraphQL',
+    'graphql': 'GraphQL',
+    'web socket': 'WebSocket',
+    'websocket': 'WebSocket',
+    'g r p c': 'gRPC',
+    'grpc': 'gRPC',
+
+    # -------------------------------------------------------------------------
+    # Common dev terms Whisper mangles
+    # -------------------------------------------------------------------------
+    'local host': 'localhost',
+    'sudo': 'sudo',
+    'ch mod': 'chmod',
+    'chmod': 'chmod',
+    'm k dir': 'mkdir',
+    'mkdir': 'mkdir',
+    'stand error': 'stderr',
+    'standard error': 'stderr',
+    'stand out': 'stdout',
+    'standard out': 'stdout',
+    'standard in': 'stdin',
+    'en point': 'endpoint',
+    'middle ware': 'middleware',
+    'call back': 'callback',
+    'pay load': 'payload',
+    'schemas': 'schemas',
+    'regex': 'regex',
+    'reg ex': 'regex',
+    'cron job': 'cron job',
+    'home brew': 'Homebrew',
+    'homebrew': 'Homebrew',
+    'brew': 'brew',
 }
 
 
@@ -336,14 +421,23 @@ MACOS_PATH_DICTIONARY: Dict[str, str] = {
     'volumes slash storage': '/Volumes/Storage',
     'volumes forward slash storage': '/Volumes/Storage',
     'volumes': '/Volumes',
-    
+
+    # User's specific project paths
+    'my whisper': 'My_Whisper',
+    'my underscore whisper': 'My_Whisper',
+    'floyd sandbox': 'floyd-sandbox',
+    'floyd deployable': 'FloydDeployable',
+    'volumes storage my whisper': '/Volumes/Storage/My_Whisper',
+    'volumes storage floyd sandbox': '/Volumes/Storage/floyd-sandbox',
+    'volumes storage floyd sandbox floyd deployable': '/Volumes/Storage/floyd-sandbox/FloydDeployable',
+
     # Home paths
     'home folder': '~',
     'home directory': '~',
     'tilde': '~',
     'tilde slash': '~/',
     'user home': '~/',
-    
+
     # Common directories
     'documents': '~/Documents',
     'documents folder': '~/Documents',
@@ -355,23 +449,96 @@ MACOS_PATH_DICTIONARY: Dict[str, str] = {
     'applications folder': '/Applications',
     'library': '~/Library',
     'library folder': '~/Library',
-    
+
     # Dev paths
     'user local bin': '~/.local/bin',
     'dot local bin': '~/.local/bin',
     'local bin': '/usr/local/bin',
+    'usr local bin': '/usr/local/bin',
     'dot config': '.config',
     'config folder': '.config',
     'dot ssh': '~/.ssh',
     'ssh folder': '~/.ssh',
     'dot git': '.git',
     'git folder': '.git',
-    
+    'dot my whisper': '~/.mywhisper',
+    'my whisper data': '~/.mywhisper',
+    'node modules': 'node_modules',
+    'source folder': 'src/',
+    'source directory': 'src/',
+
     # Hidden files
     'hidden file': '.',
     'dot file': '.',
     'dot env': '.env',
+    'dot env file': '.env',
     'env file': '.env',
+    'dot gitignore': '.gitignore',
+    'docker file': 'Dockerfile',
+    'docker compose': 'docker-compose.yml',
+    'make file': 'Makefile',
+    'pi project toml': 'pyproject.toml',
+    'pyproject toml': 'pyproject.toml',
+    'requirements text': 'requirements.txt',
+    'requirements dot text': 'requirements.txt',
+    'package json': 'package.json',
+    'ts config': 'tsconfig.json',
+}
+
+SHELL_DICTIONARY: Dict[str, str] = {
+    # Common shell commands
+    'cd': 'cd',
+    'ls': 'ls',
+    'list': 'ls',
+    'pwd': 'pwd',
+    'cat': 'cat',
+    'grep': 'grep',
+    'find': 'find',
+    'make': 'make',
+    'curl': 'curl',
+    'wget': 'wget',
+    'tar': 'tar',
+    'zip': 'zip',
+    'unzip': 'unzip',
+    'cp': 'cp',
+    'mv': 'mv',
+    'rm': 'rm',
+    'touch': 'touch',
+    'echo': 'echo',
+    'cat': 'cat',
+    'head': 'head',
+    'tail': 'tail',
+    'less': 'less',
+    'more': 'more',
+    'which': 'which',
+    'whoami': 'whoami',
+
+    # Package managers
+    'pip install': 'pip install',
+    'pip three install': 'pip3 install',
+    'pip freeze': 'pip freeze',
+    'brew install': 'brew install',
+    'brew update': 'brew update',
+    'brew upgrade': 'brew upgrade',
+    'apt get': 'apt-get',
+
+    # Process management
+    'kill': 'kill',
+    'kill all': 'killall',
+    'ps aux': 'ps aux',
+    'top': 'top',
+    'htop': 'htop',
+
+    # Python-specific run commands
+    'python run': 'python',
+    'python three': 'python3',
+    'python three run': 'python3',
+
+    # Permissions
+    'ch mod': 'chmod',
+    'ch own': 'chown',
+    'sue do': 'sudo',
+    'pseudo': 'sudo',
 }
 
 JAVASCRIPT_DICTIONARY: Dict[str, str] = {
@@ -622,24 +789,48 @@ class EnhancedVibeFormatter:
         return context
     
     def _expand_symbols(self, text: str) -> str:
-        """Convert spoken symbols to actual symbols."""
+        """Convert spoken symbols to actual symbols.
+
+        Skips expansion when the spoken word is part of a known compound
+        phrase (e.g., "dot ssh" should become "~/.ssh" via path dictionary,
+        not ". ssh" via symbol expansion).
+        """
         lower_text = text.lower()
-        
+
+        # Collect all compound phrases from path/domain dictionaries so we
+        # don't break them by expanding a symbol word inside them.
+        protected_phrases = set()
+        for d in [MACOS_PATH_DICTIONARY, GIT_DICTIONARY, SHELL_DICTIONARY]:
+            for phrase in d:
+                protected_phrases.add(phrase.lower())
+
         # Sort by length (longest first) to avoid partial matches
         sorted_symbols = sorted(
             SYMBOL_REPLACEMENTS.items(),
             key=lambda x: len(x[0]),
             reverse=True
         )
-        
+
         for spoken, symbol in sorted_symbols:
-            if spoken in lower_text:
-                # Use word boundaries for symbol replacements to avoid
-                # partial matches like "at" inside "great"
-                pattern = re.compile(rf'\b{re.escape(spoken)}\b', re.IGNORECASE)
-                text = pattern.sub(symbol, text)
-                lower_text = text.lower()
-        
+            if spoken not in lower_text:
+                continue
+
+            # Check if this spoken word is part of a protected compound phrase
+            skip = False
+            for phrase in protected_phrases:
+                if spoken in phrase and phrase in lower_text:
+                    skip = True
+                    break
+
+            if skip:
+                continue
+
+            # Use word boundaries for symbol replacements to avoid
+            # partial matches like "at" inside "great"
+            pattern = re.compile(rf'\b{re.escape(spoken)}\b', re.IGNORECASE)
+            text = pattern.sub(symbol, text)
+            lower_text = text.lower()
+
         return text
     
     def _apply_phonetic_corrections(self, text: str) -> str:
@@ -754,15 +945,21 @@ class EnhancedVibeFormatter:
         # Pass 3: Symbol expansion (always apply)
         text = self._expand_symbols(text)
         
-        # Pass 4: Domain-specific replacements (context-aware)
+        # Pass 4: Domain-specific replacements
+        # Git, Shell, and Path dictionaries ALWAYS run — they're the most common
+        # developer speech patterns and the cost of a false negative (missing
+        # "git commit") far exceeds the cost of a false positive.
+        text = self._apply_domain_dictionary(text, GIT_DICTIONARY)
+        text = self._apply_domain_dictionary(text, SHELL_DICTIONARY)
+
+        # Python and JS only when context detected (to avoid collisions
+        # like "function" → "def" in non-Python context)
         if context.is_python:
             text = self._apply_domain_dictionary(text, PYTHON_DICTIONARY)
         if context.is_javascript:
             text = self._apply_domain_dictionary(text, JAVASCRIPT_DICTIONARY)
-        if context.is_git:
-            text = self._apply_domain_dictionary(text, GIT_DICTIONARY)
-        
-        # Pass 5: Path reconstruction
+
+        # Pass 5: Path reconstruction (always — developer paths are critical)
         text = self._reconstruct_paths(text)
         
         # Pass 6: User dictionary
@@ -836,6 +1033,7 @@ class EnhancedVibeFormatter:
             'phonetic_aliases': len(PHONETIC_ALIASES),
             'python_entries': len(PYTHON_DICTIONARY),
             'git_entries': len(GIT_DICTIONARY),
+            'shell_entries': len(SHELL_DICTIONARY),
             'macos_path_entries': len(MACOS_PATH_DICTIONARY),
             'javascript_entries': len(JAVASCRIPT_DICTIONARY),
             'symbol_entries': len(SYMBOL_REPLACEMENTS),
@@ -843,6 +1041,7 @@ class EnhancedVibeFormatter:
                 len(PHONETIC_ALIASES) +
                 len(PYTHON_DICTIONARY) +
                 len(GIT_DICTIONARY) +
+                len(SHELL_DICTIONARY) +
                 len(MACOS_PATH_DICTIONARY) +
                 len(JAVASCRIPT_DICTIONARY) +
                 len(SYMBOL_REPLACEMENTS)

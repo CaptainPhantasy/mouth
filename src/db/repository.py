@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
-from src.db.models import History, Dictionary, Notes, Setting, ShareType, DictionarySource, get_session
+from src.db.models import History, Dictionary, Notes, Setting, AdaptiveCorrection, ShareType, DictionarySource, get_session
 
 class HistoryRepository:
     """Repository for History operations."""
@@ -93,6 +93,66 @@ class DictionaryRepository:
             self.session.commit()
             return True
         return False
+
+class AdaptiveCorrectionRepository:
+    """Repository for adaptive correction operations."""
+
+    def __init__(self, session: Session = None):
+        self.session = session or get_session()
+
+    def record_correction(self, original: str, corrected: str,
+                          pattern: str = None, replacement: str = None,
+                          source: str = "user_correction") -> AdaptiveCorrection:
+        """Upsert a correction — increment frequency if pattern exists."""
+        if pattern and replacement:
+            existing = self.session.query(AdaptiveCorrection).filter_by(
+                pattern=pattern, replacement=replacement
+            ).first()
+            if existing:
+                existing.frequency = (existing.frequency or 1) + 1
+                existing.confidence = min(1.0, existing.confidence + 0.1)
+                existing.updatedAt = datetime.utcnow()
+                self.session.commit()
+                return existing
+
+        entry = AdaptiveCorrection(
+            original_text=original,
+            corrected_text=corrected,
+            pattern=pattern,
+            replacement=replacement,
+            source=source,
+        )
+        self.session.add(entry)
+        self.session.commit()
+        return entry
+
+    def get_active_corrections(self, min_frequency: int = 2) -> List[AdaptiveCorrection]:
+        """Get corrections that have been seen enough times to apply."""
+        return self.session.query(AdaptiveCorrection).filter(
+            AdaptiveCorrection.frequency >= min_frequency,
+            AdaptiveCorrection.pattern.isnot(None),
+            AdaptiveCorrection.replacement.isnot(None),
+        ).all()
+
+    def get_promotable(self, min_frequency: int = 10,
+                       min_confidence: float = 0.8) -> List[AdaptiveCorrection]:
+        """Get corrections ready for permanent dictionary promotion."""
+        return self.session.query(AdaptiveCorrection).filter(
+            AdaptiveCorrection.frequency >= min_frequency,
+            AdaptiveCorrection.confidence >= min_confidence,
+            AdaptiveCorrection.pattern.isnot(None),
+            AdaptiveCorrection.replacement.isnot(None),
+        ).all()
+
+    def delete(self, correction_id: int) -> bool:
+        """Delete a correction by ID."""
+        entry = self.session.query(AdaptiveCorrection).filter_by(id=correction_id).first()
+        if entry:
+            self.session.delete(entry)
+            self.session.commit()
+            return True
+        return False
+
 
 class NotesRepository:
     """Repository for Notes operations."""

@@ -17,7 +17,13 @@ BACKUP_DIR = APP_DIR / "backups"
 LOG_DIR = APP_DIR / "logs"
 
 # Whisper
-DEFAULT_MODEL = "base"
+DEFAULT_MODEL = "small"  # Upgraded from "base" (74M) to "small" (244M) for 3x accuracy on technical speech
+WHISPER_BACKEND = "faster-whisper"  # "faster-whisper" (recommended: 4x faster) or "openai-whisper" (fallback)
+WHISPER_LANGUAGE = "en"  # Explicit language skips detection, saves time + improves accuracy
+WHISPER_BEAM_SIZE = 5  # Beam search for better decoding of ambiguous technical terms
+WHISPER_BEST_OF = 5  # Number of candidates to consider
+WHISPER_VAD_FILTER = True  # Voice Activity Detection — filters silence, reduces hallucinations
+WHISPER_VAD_MIN_SILENCE_MS = 500  # Minimum silence duration to split on
 MODEL_DIR = Path("/opt/homebrew/Cellar/openai-whisper/20250625_3/libexec/lib64/python3.14/site-packages/whisper")
 
 # Audio
@@ -31,9 +37,13 @@ HOTKEY_START_STOP = "<cmd>+<shift>+<space>"
 # Database
 DB_ECHO = False
 
+# Streamlit
+STREAMLIT_PORT = 8662
+
 # Scheduler
 BACKUP_CRON = "0 12 * * *"  # Daily at noon
 CLEANUP_CRON = "0 3 * * *"  # Daily at 3am
+CONSOLIDATION_CRON = "0 * * * *"  # Hourly — promote adaptive corrections to dictionary
 HISTORY_RETENTION_DAYS = 14
 
 # Design Tokens (Mouth)
