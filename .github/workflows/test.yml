@@ -1,0 +1,77 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: macos-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      
+      - name: Install system dependencies
+        run: |
+          brew install portaudio || true
+      
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      
+      - name: Initialize database
+        run: |
+          python src/db/migrate.py
+      
+      - name: Run tests
+        run: |
+          python -m pytest tests/ -v --tb=short
+      
+      - name: Upload test results
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: .pytest_cache/
+          retention-days: 7
+
+  lint:
+    runs-on: ubuntu-latest
+    
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      
+      - name: Install linters
+        run: |
+          python -m pip install --upgrade pip
+          pip install flake8 pydocstyle
+      
+      - name: Run flake8
+        run: |
+          flake8 src/ --count --select=E9,F63,F7,F82 --show-source --statistics
+          flake8 src/ --count --exit-zero --max-complexity=10 --max-line-length=100 --statistics
+      
+      - name: Check for print statements (should use logging)
+        run: |
+          # Check for print() in src files (excluding test blocks and version output)
+          if grep -r "print(" src/ --include="*.py" | grep -v "test" | grep -v "# print" | grep -v "APP_VERSION"; then
+            echo "Found print() statements. Please use logging instead."
+            exit 1
+          fi
+          echo "No inappropriate print() statements found."

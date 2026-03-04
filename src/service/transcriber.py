@@ -3,7 +3,9 @@ import whisper
 from typing import Optional, Dict, Any
 from pathlib import Path
 
-from src.config import DEFAULT_MODEL
+from src.config import DEFAULT_MODEL, get_logger
+
+logger = get_logger('transcriber')
 
 class Transcriber:
     """Wrapper for Whisper transcription."""
@@ -16,7 +18,7 @@ class Transcriber:
     def model(self):
         """Lazy-load model on first access."""
         if self._model is None:
-            print(f"Loading Whisper model: {self.model_name}")
+            logger.info(f"Loading Whisper model: {self.model_name}")
             self._model = whisper.load_model(self.model_name)
         return self._model
     
@@ -44,7 +46,7 @@ class Transcriber:
         avg_logprob = self._calc_avg_logprob(result)
         if avg_logprob < -1.0:
             # Retry with higher temperature
-            print(f"Low confidence ({avg_logprob:.2f}), retrying with temperature=0.2")
+            logger.debug(f"Low confidence ({avg_logprob:.2f}), retrying with temperature=0.2")
             result = self.model.transcribe(
                 audio_path,
                 language=language,

@@ -1,7 +1,10 @@
 """Push-to-talk hotkey listener with hold support."""
+import logging
 from pynput import keyboard
 from typing import Callable, Optional, Set
 from src.db.settings_manager import SettingsManager
+
+logger = logging.getLogger('My_Whisper.push_to_talk')
 
 class PushToTalkListener:
     """Listen for push-to-talk hotkey (hold to record)."""
@@ -111,7 +114,7 @@ class PushToTalkListener:
         self._listener.start()
         label = self.settings.get("hotkey_dictate_label", "Ctrl+Option")
         mode = self.settings.get_dictation_mode()
-        print(f"Push-to-talk listener started: {label} ({mode} mode)")
+        logger.info(f"Push-to-talk listener started: {label} ({mode} mode)")
     
     def stop(self) -> None:
         """Stop listening."""
@@ -123,4 +126,4 @@ class PushToTalkListener:
         """Reload settings from database."""
         self.settings = SettingsManager()
         label = self.settings.get("hotkey_dictate_label", "Ctrl+Option")
-        print(f"Hotkey settings reloaded: {label}")
+        logger.info(f"Hotkey settings reloaded: {label}")

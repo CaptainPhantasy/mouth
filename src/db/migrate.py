@@ -1,6 +1,7 @@
 """Database migration script."""
 import sys
 import sqlite3
+import logging
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
@@ -8,9 +9,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from src.db import models
 from src.config import ensure_directories, DB_PATH
 
+logger = logging.getLogger('My_Whisper.migrate')
+
 def migrate():
     """Run database migrations."""
-    print(f"Initializing database at {DB_PATH}")
+    logger.info(f"Initializing database at {DB_PATH}")
     ensure_directories()
     
     # First, run SQLAlchemy model creation (creates new tables)
@@ -32,7 +35,7 @@ def migrate():
     
     for table, col_name, col_type in column_migrations:
         if col_name not in existing_columns:
-            print(f"Adding column: {table}.{col_name}")
+            logger.debug(f"Adding column: {table}.{col_name}")
             cursor.execute(f'ALTER TABLE {table} ADD COLUMN {col_name} {col_type}')
     
     # Create indexes if not exist
@@ -58,13 +61,13 @@ def migrate():
     success = True
     for t in expected:
         if t in tables:
-            print(f"✓ Table '{t}' ready")
+            logger.info(f"Table '{t}' ready")
         else:
-            print(f"✗ Table '{t}' FAILED")
+            logger.error(f"Table '{t}' FAILED")
             success = False
     
     if success:
-        print(f"Migration complete. Tables: {', '.join(tables)}")
+        logger.info(f"Migration complete. Tables: {', '.join(tables)}")
         return 0
     return 1
 

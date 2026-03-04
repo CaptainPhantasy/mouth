@@ -7,8 +7,11 @@ adaptive learning capability.
 Run with: python src/db/migrate_adaptive.py
 """
 import sqlite3
+import logging
 from pathlib import Path
 from datetime import datetime
+
+logger = logging.getLogger('My_Whisper.migrate_adaptive')
 
 
 def get_db_path() -> Path:
@@ -21,8 +24,8 @@ def migrate():
     db_path = get_db_path()
     
     if not db_path.exists():
-        print(f"Database not found at {db_path}")
-        print("Please run the main migration first.")
+        logger.error(f"Database not found at {db_path}")
+        logger.error("Please run the main migration first.")
         return False
     
     conn = sqlite3.connect(db_path)
@@ -36,7 +39,7 @@ def migrate():
         """)
         
         if cursor.fetchone():
-            print("✓ AdaptiveCorrections table already exists")
+            logger.info("AdaptiveCorrections table already exists")
             return True
         
         # Create AdaptiveCorrections table
@@ -63,11 +66,11 @@ def migrate():
         """)
         
         conn.commit()
-        print("✓ AdaptiveCorrections table created successfully")
+        logger.info("AdaptiveCorrections table created successfully")
         return True
         
     except sqlite3.Error as e:
-        print(f"✗ Migration failed: {e}")
+        logger.error(f"Migration failed: {e}")
         conn.rollback()
         return False
     finally:
@@ -84,11 +87,11 @@ def verify_migration():
         cursor.execute("SELECT name FROM sqlite_master WHERE type='table'")
         tables = [row[0] for row in cursor.fetchall()]
         
-        print("\nDatabase tables:")
+        logger.info("Database tables:")
         for table in tables:
             cursor.execute(f"SELECT COUNT(*) FROM {table}")
             count = cursor.fetchone()[0]
-            print(f"  - {table}: {count} rows")
+            logger.info(f"  - {table}: {count} rows")
         
         return 'AdaptiveCorrections' in tables
     finally:
@@ -96,13 +99,14 @@ def verify_migration():
 
 
 if __name__ == "__main__":
-    print("="*50)
-    print("Vibe Coding Adaptive Corrections Migration")
-    print("="*50)
+    logging.basicConfig(level=logging.INFO)
+    logger.info("="*50)
+    logger.info("Vibe Coding Adaptive Corrections Migration")
+    logger.info("="*50)
     
     success = migrate()
     if success:
         verify_migration()
-        print("\n✓ Migration complete!")
+        logger.info("Migration complete!")
     else:
-        print("\n✗ Migration failed")
+        logger.error("Migration failed")

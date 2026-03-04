@@ -1,4 +1,5 @@
 """Home tab with recent transcripts and recording indicator."""
+import logging
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
     QListWidget, QListWidgetItem
@@ -7,6 +8,8 @@ from PyQt6.QtCore import Qt, pyqtSignal
 
 from src.config import DesignTokens
 from src.db.repository import HistoryRepository
+
+logger = logging.getLogger('My_Whisper.home_tab')
 
 class HomeTab(QWidget):
     """Home tab showing recent transcripts and recording state."""
@@ -58,7 +61,7 @@ class HomeTab(QWidget):
                 item.setData(Qt.ItemDataRole.UserRole, record.transcriptEntityId)
                 self.transcript_list.addItem(item)
         except Exception as e:
-            print(f"Error loading recent: {e}")
+            logger.error(f"Error loading recent: {e}")
     
     def _on_record_click(self):
         """Handle record button click."""

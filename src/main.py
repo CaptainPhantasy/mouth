@@ -1,16 +1,19 @@
 """Main application entry point."""
 import sys
 import uuid
+import argparse
+import logging
+import platform
 from pathlib import Path
 from typing import Optional
 
-from PyQt6.QtWidgets import QApplication, QSystemTrayIcon, QMenu
+from PyQt6.QtWidgets import QApplication, QSystemTrayIcon, QMenu, QMessageBox
 from PyQt6.QtGui import QIcon, QAction
 from PyQt6.QtCore import QObject, pyqtSignal, QThread
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.config import APP_NAME, APP_VERSION, ensure_directories
+from src.config import APP_NAME, APP_VERSION, ensure_directories, setup_logging, get_logger
 from src.db.models import init_db
 from src.db.repository import HistoryRepository
 from src.service.transcriber import Transcriber
@@ -19,6 +22,61 @@ from src.service.formatter import Formatter
 from src.service.scheduler import scheduler
 from src.injection.hotkey import HotkeyListener
 from src.injection.text_injector import TextInjector
+
+
+def check_accessibility_permission() -> bool:
+    """Check if the app has macOS Accessibility permissions.
+    
+    Returns:
+        True if Accessibility is granted, False otherwise.
+    """
+    if platform.system() != 'Darwin':
+        # Not macOS - assume permissions are fine
+        return True
+    
+    try:
+        import ctypes
+        import ctypes.util
+        
+        # Load ApplicationServices framework
+        app_services = ctypes.cdll.LoadLibrary(
+            ctypes.util.find_library('ApplicationServices')
+        )
+        
+        # AXIsProcessTrusted() returns 1 if the process is trusted
+        app_services.AXIsProcessTrusted.restype = ctypes.c_bool
+        return app_services.AXIsProcessTrusted()
+    except Exception:
+        # If we can't check, assume it's fine
+        return True
+
+
+def prompt_accessibility_permission(parent=None) -> bool:
+    """Show a dialog prompting the user to enable Accessibility.
+    
+    Args:
+        parent: Parent widget for the dialog.
+    
+    Returns:
+        True if user acknowledges, False if they cancel.
+    """
+    msg = QMessageBox(parent)
+    msg.setIcon(QMessageBox.Icon.Warning)
+    msg.setWindowTitle("Accessibility Permission Required")
+    msg.setText(
+        "Mouth requires Accessibility permission to inject text "
+        "into other applications."
+    )
+    msg.setInformativeText(
+        "To enable:\n"
+        "1. Open System Settings → Privacy & Security → Accessibility\n"
+        "2. Click the '+' button and add this application\n"
+        "3. Restart Mouth\n\n"
+        "The app will continue, but text injection may not work. "
+        "Transcripts will be copied to clipboard instead."
+    )
+    msg.setStandardButtons(QMessageBox.StandardButton.Ok)
+    return msg.exec() == QMessageBox.StandardButton.Ok
 
 class TranscriptionWorker(QThread):
     """Background worker for transcription."""
@@ -62,6 +120,7 @@ class MyWhisperApp(QObject):
     
     def __init__(self):
         super().__init__()
+        self.logger = get_logger('main')
         ensure_directories()
         init_db()
         
@@ -79,8 +138,8 @@ class MyWhisperApp(QObject):
         """Start the application."""
         self.hotkey_listener.start()
         scheduler.start()
-        print(f"{APP_NAME} v{APP_VERSION} started")
-        print(f"Press Cmd+Shift+Space to start/stop recording")
+        self.logger.info(f"{APP_NAME} v{APP_VERSION} started")
+        self.logger.info("Press Cmd+Shift+Space to start/stop recording")
     
     def _on_audio_level(self, level: float):
         """Handle audio level updates for visualization."""
@@ -98,14 +157,14 @@ class MyWhisperApp(QObject):
         self.is_recording = True
         self.audio_capture.start_recording()
         self.recording_started.emit()
-        print("Recording started...")
+        self.logger.debug("Recording started")
     
     def stop_recording(self):
         """Stop audio capture and transcribe."""
         self.is_recording = False
         audio_path = self.audio_capture.stop_recording()
         self.recording_stopped.emit()
-        print("Recording stopped. Transcribing...")
+        self.logger.debug("Recording stopped. Transcribing...")
         
         # Start transcription in background
         self._worker = TranscriptionWorker(
@@ -121,9 +180,9 @@ class MyWhisperApp(QObject):
         
         # Inject into active application
         if TextInjector.inject(formatted_text):
-            print(f"Injected: {formatted_text[:50]}...")
+            self.logger.info(f"Injected: {formatted_text[:50]}...")
         else:
-            print("Injection failed - text copied to clipboard")
+            self.logger.warning("Injection failed - text copied to clipboard")
             import pyperclip
             pyperclip.copy(formatted_text)
         
@@ -132,7 +191,7 @@ class MyWhisperApp(QObject):
     
     def _on_transcription_error(self, error: str):
         """Handle transcription error."""
-        print(f"Transcription error: {error}")
+        self.logger.error(f"Transcription error: {error}")
     
     def _save_to_history(self, raw_text: str, formatted_text: str, duration: float, language: str):
         """Save transcription to history database."""
@@ -145,12 +204,42 @@ class MyWhisperApp(QObject):
             language=language,
             modelUsed=self.transcriber.model_name
         )
-        print("Saved to history")
+        self.logger.debug("Saved to history")
 
 def main():
     """Application entry point."""
+    # Parse arguments
+    parser = argparse.ArgumentParser(description=f"{APP_NAME} - Speech-to-Text Application")
+    parser.add_argument(
+        "--version", action="store_true",
+        help="Show version and exit"
+    )
+    parser.add_argument(
+        "--verbose", "-v", action="store_true",
+        help="Enable debug logging"
+    )
+    args = parser.parse_args()
+    
+    # Handle --version flag
+    if args.version:
+        print(f"{APP_NAME} v{APP_VERSION}")
+        sys.exit(0)
+    
+    # Initialize logging
+    log_level = logging.DEBUG if args.verbose else logging.INFO
+    setup_logging(level=log_level)
+    logger = get_logger('main')
+    
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
+    
+    # Check Accessibility permission on macOS
+    if platform.system() == 'Darwin':
+        if not check_accessibility_permission():
+            logger.warning("Accessibility permission not granted")
+            prompt_accessibility_permission()
+        else:
+            logger.debug("Accessibility permission granted")
     
     # Apply stylesheet
     from src.ui.styles import get_stylesheet

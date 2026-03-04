@@ -14,9 +14,12 @@ Author: FLOYD v4.6.1
 Created: 2026-03-04
 """
 import re
+import logging
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 from dataclasses import dataclass, field
+
+logger = logging.getLogger('My_Whisper.vibe_formatter')
 
 
 @dataclass
@@ -914,19 +917,20 @@ def test_formatter():
 
 if __name__ == '__main__':
     # Run tests when executed directly
+    logging.basicConfig(level=logging.INFO)
     results = test_formatter()
-    print(f"\n{'='*60}")
-    print("ENHANCED VIBE FORMATTER TEST RESULTS")
-    print(f"{'='*60}")
+    logger.info("="*60)
+    logger.info("ENHANCED VIBE FORMATTER TEST RESULTS")
+    logger.info("="*60)
     
     passed = sum(1 for r in results if r['passed'])
     total = len(results)
     
     for r in results:
         status = "✓" if r['passed'] else "✗"
-        print(f"{status} '{r['input']}' -> '{r['result']}'")
+        logger.info(f"{status} '{r['input']}' -> '{r['result']}'")
         if not r['passed']:
-            print(f"   Expected: '{r['expected']}'")
+            logger.warning(f"   Expected: '{r['expected']}'")
     
-    print(f"\n{passed}/{total} tests passed")
-    print(f"\nFormatter Stats: {EnhancedVibeFormatter().get_stats()}")
+    logger.info(f"{passed}/{total} tests passed")
+    logger.info(f"Formatter Stats: {EnhancedVibeFormatter().get_stats()}")

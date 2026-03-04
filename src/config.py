@@ -2,6 +2,8 @@
 from pathlib import Path
 from datetime import timedelta
 import os
+import logging
+from logging.handlers import RotatingFileHandler
 
 # Application
 APP_NAME = "My_Whisper"
@@ -73,3 +75,81 @@ def ensure_directories():
     """Create application directories if they don't exist."""
     for path in [APP_DIR, BACKUP_DIR, LOG_DIR]:
         path.mkdir(parents=True, exist_ok=True)
+
+
+# Logging configuration
+LOG_FILE = LOG_DIR / "mouth.log"
+LOG_MAX_BYTES = 5 * 1024 * 1024  # 5 MB
+LOG_BACKUP_COUNT = 3
+LOG_FORMAT = "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+LOG_DATE_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+_logger_initialized = False
+
+
+def setup_logging(level: int = logging.INFO) -> logging.Logger:
+    """Configure application-wide logging.
+    
+    Creates a rotating file logger that writes to ~/.mywhisper/logs/mouth.log
+    with console output for errors.
+    
+    Args:
+        level: Logging level (default: logging.INFO)
+    
+    Returns:
+        Configured logger instance
+    """
+    global _logger_initialized
+    
+    if _logger_initialized:
+        return logging.getLogger(APP_NAME)
+    
+    # Ensure log directory exists
+    ensure_directories()
+    
+    # Create root logger for the app
+    logger = logging.getLogger(APP_NAME)
+    logger.setLevel(level)
+    
+    # Avoid duplicate handlers if called multiple times
+    if logger.handlers:
+        _logger_initialized = True
+        return logger
+    
+    # File handler with rotation
+    file_handler = RotatingFileHandler(
+        LOG_FILE,
+        maxBytes=LOG_MAX_BYTES,
+        backupCount=LOG_BACKUP_COUNT,
+        encoding="utf-8"
+    )
+    file_handler.setLevel(logging.DEBUG)
+    file_formatter = logging.Formatter(LOG_FORMAT, datefmt=LOG_DATE_FORMAT)
+    file_handler.setFormatter(file_formatter)
+    logger.addHandler(file_handler)
+    
+    # Console handler for errors only
+    console_handler = logging.StreamHandler()
+    console_handler.setLevel(logging.WARNING)
+    console_formatter = logging.Formatter("%(levelname)s: %(message)s")
+    console_handler.setFormatter(console_formatter)
+    logger.addHandler(console_handler)
+    
+    _logger_initialized = True
+    logger.debug(f"Logging initialized - writing to {LOG_FILE}")
+    
+    return logger
+
+
+def get_logger(name: str = None) -> logging.Logger:
+    """Get a logger instance.
+    
+    Args:
+        name: Module name (e.g., 'transcriber'). If None, returns app root logger.
+    
+    Returns:
+        Logger instance
+    """
+    if name:
+        return logging.getLogger(f"{APP_NAME}.{name}")
+    return logging.getLogger(APP_NAME)

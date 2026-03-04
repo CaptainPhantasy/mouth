@@ -1,7 +1,10 @@
 """Global hotkey listener using pynput."""
+import logging
 from pynput import keyboard
 from typing import Callable, Optional
 from src.config import HOTKEY_START_STOP
+
+logger = logging.getLogger('My_Whisper.hotkey')
 
 class HotkeyListener:
     """Listen for global hotkeys."""
@@ -29,7 +32,7 @@ class HotkeyListener:
             on_release=self._for_canonical(self._hotkey.release)
         )
         self._listener.start()
-        print(f"Hotkey listener started: {HOTKEY_START_STOP}")
+        logger.info(f"Hotkey listener started: {HOTKEY_START_STOP}")
     
     def stop(self) -> None:
         """Stop listening."""

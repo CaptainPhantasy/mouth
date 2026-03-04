@@ -6,10 +6,11 @@ import wave
 import tempfile
 from pathlib import Path
 from typing import Optional, List, Callable
+import pyperclip
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
-from src.config import APP_NAME, APP_VERSION, ensure_directories
+from src.config import APP_NAME, APP_VERSION, ensure_directories, setup_logging, get_logger
 from src.db.models import init_db, get_session, History
 from src.db.repository import HistoryRepository, DictionaryRepository
 from src.db.settings_manager import SettingsManager
@@ -21,6 +22,8 @@ from src.injection.push_to_talk import PushToTalkListener
 from src.injection.text_injector import TextInjector
 from src.ui.overlay import TranscriptOverlay
 
+logger = get_logger('service')
+
 
 class MyWhisperService:
     """Main application service orchestrating all components."""
@@ -31,6 +34,10 @@ class MyWhisperService:
         Args:
             with_overlay: Whether to show the overlay window
         """
+        # Initialize logging first
+        setup_logging()
+        self.logger = get_logger('app_service')
+        
         ensure_directories()
         init_db()
         
@@ -77,7 +84,7 @@ class MyWhisperService:
     
     def _on_copy(self, text: str):
         """Handle copy event."""
-        print(f"Copied: {text[:50]}...")
+        self.logger.debug(f"Copied: {text[:50]}...")
     
     def _load_favorite_hotkeys(self):
         """Load favorite transcripts with assigned hotkeys."""
@@ -99,16 +106,16 @@ class MyWhisperService:
     
     def _on_favorite_hotkey(self, hotkey: str):
         """Handle favorite hotkey triggered."""
-        print(f"Favorite hotkey triggered: {hotkey}")
+        self.logger.debug(f"Favorite hotkey triggered: {hotkey}")
     
     def _paste_favorite(self, transcript: History):
         """Paste a favorite transcript."""
         text = transcript.formattedText or transcript.asrText
         if TextInjector.inject(text):
-            print(f"Pasted favorite: {text[:50]}...")
+            self.logger.info(f"Pasted favorite: {text[:50]}...")
         else:
             pyperclip.copy(text)
-            print(f"Copied favorite (injection failed): {text[:50]}...")
+            self.logger.warning(f"Copied favorite (injection failed): {text[:50]}...")
     
     def _toggle_favorite(self, transcript_id: int):
         """Toggle favorite status."""
@@ -135,17 +142,17 @@ class MyWhisperService:
             self.overlay.run_in_thread()
         
         label = self.settings.get("hotkey_dictate_label", "Ctrl+Option")
-        print(f"{APP_NAME} v{APP_VERSION} started")
-        print(f"Hold {label} to dictate")
+        self.logger.info(f"{APP_NAME} v{APP_VERSION} started")
+        self.logger.info(f"Hold {label} to dictate")
         
         if self.overlay:
-            print("Overlay window active - showing recent transcripts")
+            self.logger.info("Overlay window active - showing recent transcripts")
     
     def stop(self):
         """Stop the service."""
         self.hotkey_listener.stop()
         scheduler.stop()
-        print("Service stopped")
+        self.logger.info("Service stopped")
     
     def start_recording(self):
         """Start audio capture."""
@@ -154,9 +161,7 @@ class MyWhisperService:
         
         self.is_recording = True
         self.audio_capture.start_recording()
-        print("\n" + "="*50)
-        print("🔴 RECORDING... Speak now!")
-        print("="*50 + "\n")
+        self.logger.info("Recording started - speak now")
     
     def stop_recording(self):
         """Stop audio capture and transcribe."""
@@ -165,7 +170,7 @@ class MyWhisperService:
         
         self.is_recording = False
         self._current_audio_path = self.audio_capture.stop_recording()
-        print("⏹️ Recording stopped. Transcribing...")
+        self.logger.info("Recording stopped. Transcribing...")
         
         # Transcribe in background (for now, synchronous)
         self._transcribe_and_inject()
@@ -181,7 +186,7 @@ class MyWhisperService:
             raw_text = self.transcriber.get_transcript_text(result)
             
             if not raw_text.strip():
-                print("No speech detected")
+                self.logger.warning("No speech detected")
                 return
             
             # Format
@@ -198,15 +203,15 @@ class MyWhisperService:
             # Inject
             if self.settings.get_bool("auto_inject", True):
                 if TextInjector.inject(formatted_text):
-                    print(f"✅ Injected: {formatted_text[:50]}...")
+                    self.logger.info(f"Injected: {formatted_text[:50]}...")
                 else:
                     import pyperclip
                     pyperclip.copy(formatted_text)
-                    print(f"📋 Copied (injection failed): {formatted_text[:50]}...")
+                    self.logger.warning(f"Copied (injection failed): {formatted_text[:50]}...")
             elif self.settings.get_bool("copy_to_clipboard", True):
                 import pyperclip
                 pyperclip.copy(formatted_text)
-                print(f"📋 Copied: {formatted_text[:50]}...")
+                self.logger.info(f"Copied: {formatted_text[:50]}...")
             
             # Save to history
             record = self.history_repo.create(
@@ -225,10 +230,10 @@ class MyWhisperService:
             if self.overlay:
                 self.overlay.refresh()
             
-            print(f"💾 Saved to history (ID: {record.id})")
+            self.logger.info(f"Saved to history (ID: {record.id})")
             
         except Exception as e:
-            print(f"❌ Transcription error: {e}")
+            self.logger.error(f"Transcription error: {e}")
         finally:
             # Cleanup temp file
             if self._current_audio_path and os.path.exists(self._current_audio_path):

@@ -2,7 +2,10 @@
 import subprocess
 import time
 import pyperclip
+import logging
 from typing import Optional
+
+logger = logging.getLogger('My_Whisper.injector')
 
 class TextInjector:
     """Inject text into the currently focused application."""
@@ -54,10 +57,10 @@ class TextInjector:
             
             return True
         except subprocess.CalledProcessError as e:
-            print(f"Injection failed: {e.stderr}")
+            logger.error(f"Injection failed: {e.stderr}")
             return False
         except Exception as e:
-            print(f"Injection failed: {e}")
+            logger.error(f"Injection failed: {e}")
             return False
     
     @staticmethod
