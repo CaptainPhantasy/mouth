@@ -1,4 +1,5 @@
 """System tray icon handler."""
+from pathlib import Path
 from PyQt6.QtWidgets import QSystemTrayIcon, QMenu
 from PyQt6.QtGui import QIcon, QAction
 from PyQt6.QtCore import pyqtSignal, QObject
@@ -7,13 +8,16 @@ from src.config import APP_NAME
 
 class TrayIcon(QObject):
     """System tray icon manager."""
-    
+
     show_window = pyqtSignal()
     quit_app = pyqtSignal()
-    
+
     def __init__(self, parent=None):
         super().__init__(parent)
         self.tray = QSystemTrayIcon()
+        icon_path = Path(__file__).parent.parent.parent / "assets" / "logo.png"
+        if icon_path.exists():
+            self.tray.setIcon(QIcon(str(icon_path)))
         self.tray.setToolTip(APP_NAME)
         self._setup_menu()
     

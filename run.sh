@@ -1,132 +1,94 @@
 #!/bin/bash
-# My_Whisper Launch Script
-# Starts the dictation service (push-to-talk + overlay) and/or Streamlit web UI
+# MOUTH Launch Script
+# Single entry point — delegates to MOUTH.app or runs inline
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PORT=8662
 PID_FILE="$HOME/.mywhisper/mywhisper.pid"
+MOUTH_APP="$HOME/Applications/MOUTH.app"
 
-# --- Volume mount guard (for launchd / external drive boot) ---
-MAX_WAIT=60
-WAITED=0
-while [ ! -d "$SCRIPT_DIR" ] && [ $WAITED -lt $MAX_WAIT ]; do
-    sleep 2
-    WAITED=$((WAITED + 2))
-done
-if [ ! -d "$SCRIPT_DIR" ]; then
-    echo "ERROR: $SCRIPT_DIR not available after ${MAX_WAIT}s — aborting"
-    exit 1
+# --stop: kill everything
+if [ "${1:-}" = "--stop" ]; then
+    if [ -f "$PID_FILE" ]; then
+        PID=$(cat "$PID_FILE")
+        kill "$PID" 2>/dev/null && echo "Stopped launcher (PID $PID)"
+        rm -f "$PID_FILE"
+    fi
+    pkill -f "src.service.app_service" 2>/dev/null
+    pkill -f "src.ui.tray_standalone" 2>/dev/null
+    pkill -f "streamlit.*$PORT" 2>/dev/null
+    lsof -ti :$PORT | xargs kill 2>/dev/null
+    echo "All services stopped"
+    exit 0
 fi
 
-cd "$SCRIPT_DIR"
-
-# Ensure PATH includes Homebrew
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-
-# Set PYTHONPATH to include project root
-export PYTHONPATH="$SCRIPT_DIR:$PYTHONPATH"
-
-# Activate virtual environment
-source .venv/bin/activate
-
-echo "🎤 My_Whisper Launcher"
-echo "====================="
-echo ""
-
-# Ensure runtime directory exists
-mkdir -p "$HOME/.mywhisper/logs"
-
-# PIDs for cleanup
-SERVICE_PID=""
-UI_PID=""
-
-# Cleanup function
-cleanup() {
-    if [ ! -z "$SERVICE_PID" ]; then
-        kill $SERVICE_PID 2>/dev/null
-    fi
-    if [ ! -z "$UI_PID" ]; then
-        kill $UI_PID 2>/dev/null
-    fi
-    rm -f "$PID_FILE"
+if [ "${1:-}" = "--help" ]; then
+    echo "Usage: ./run.sh [options]"
+    echo ""
+    echo "Options:"
+    echo "  --stop    Stop all running services"
+    echo "  --help    Show this help"
+    echo ""
+    echo "Default: Launch MOUTH (dictation service + Streamlit + tray icon)"
+    echo ""
+    echo "Controls:"
+    echo "  Hold Ctrl+Option    Start dictation (release to transcribe)"
+    echo "  Cmd+1..5            Quick-paste favorite transcripts"
+    echo "  Web UI              http://localhost:$PORT"
     exit 0
-}
+fi
 
-trap cleanup SIGINT SIGTERM EXIT
+# Kill any existing instance first
+if [ -f "$PID_FILE" ]; then
+    OLD_PID=$(cat "$PID_FILE")
+    if kill -0 "$OLD_PID" 2>/dev/null; then
+        echo "Stopping existing instance (PID $OLD_PID)..."
+        kill "$OLD_PID" 2>/dev/null
+        sleep 2
+    fi
+fi
+pkill -f "src.service.app_service" 2>/dev/null
+pkill -f "src.ui.tray_standalone" 2>/dev/null
+pkill -f "streamlit.*$PORT" 2>/dev/null
+lsof -ti :$PORT | xargs kill 2>/dev/null
+sleep 1
 
-# Parse arguments
-MODE="all"
-while [[ $# -gt 0 ]]; do
-    case $1 in
-        --service|-s)
-            MODE="service"
-            shift
-            ;;
-        --ui)
-            MODE="ui"
-            shift
-            ;;
-        --no-overlay)
-            NO_OVERLAY="--no-overlay"
-            shift
-            ;;
-        --stop)
-            if [ -f "$PID_FILE" ]; then
-                PID=$(cat "$PID_FILE")
-                kill "$PID" 2>/dev/null && echo "Stopped My_Whisper (PID $PID)"
-                rm -f "$PID_FILE"
-            fi
-            pkill -f "python -m src.service.app_service" 2>/dev/null
-            pkill -f "streamlit run.*streamlit_app" 2>/dev/null
-            echo "All services stopped"
-            exit 0
-            ;;
-        --help)
-            echo "Usage: ./run.sh [options]"
-            echo ""
-            echo "Options:"
-            echo "  --service, -s       Run dictation service only (push-to-talk + overlay)"
-            echo "  --ui                Run Streamlit web UI only"
-            echo "  --no-overlay        Disable overlay window (with --service)"
-            echo "  --stop              Stop all running services"
-            echo "  --help              Show this help"
-            echo ""
-            echo "Default: Run both service and UI on port $PORT"
-            echo ""
-            echo "Commands:"
-            echo "  Hold Ctrl+Option    Start dictation (release to transcribe)"
-            echo "  Cmd+1..5            Quick-paste favorite transcripts"
-            exit 0
-            ;;
-        *)
-            echo "Unknown option: $1"
-            exit 1
-            ;;
-    esac
-done
+# Launch via MOUTH.app if available (proper GUI session, tray icon)
+if [ -d "$MOUTH_APP" ]; then
+    echo "Launching MOUTH.app..."
+    open "$MOUTH_APP"
+    sleep 3
+    echo "MOUTH is running. Use './run.sh --stop' to stop."
+    echo "Web UI: http://localhost:$PORT"
+else
+    echo "MOUTH.app not found at $MOUTH_APP"
+    echo "Falling back to direct launch..."
 
-# Write PID file (parent shell PID — cleanup kills children)
-echo $$ > "$PID_FILE"
+    cd "$SCRIPT_DIR"
+    export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+    export PYTHONPATH="$SCRIPT_DIR:${PYTHONPATH:-}"
 
-# Start dictation service
-if [ "$MODE" = "service" ] || [ "$MODE" = "all" ]; then
-    echo "Starting dictation service..."
-    PYTHONPATH=. python -m src.service.app_service $NO_OVERLAY &
+    VENV="$SCRIPT_DIR/.venv/bin/python"
+    echo $$ > "$PID_FILE"
+
+    cleanup() {
+        kill $SERVICE_PID $UI_PID 2>/dev/null
+        rm -f "$PID_FILE"
+        exit 0
+    }
+    trap cleanup SIGINT SIGTERM EXIT
+
+    "$VENV" -m src.service.app_service --no-overlay &
     SERVICE_PID=$!
     echo "Service PID: $SERVICE_PID"
-fi
 
-# Start Streamlit UI
-if [ "$MODE" = "ui" ] || [ "$MODE" = "all" ]; then
-    echo "Starting Streamlit UI..."
-    echo "🌐 Open http://localhost:$PORT in your browser"
-    PYTHONPATH=. streamlit run src/ui/streamlit_app.py --server.port $PORT --server.headless true --browser.gatherUsageStats false &
+    "$VENV" -m streamlit run src/ui/streamlit_app.py \
+        --server.port $PORT --server.headless true \
+        --browser.gatherUsageStats false &
     UI_PID=$!
+    echo "Web UI: http://localhost:$PORT"
+
+    echo ""
+    echo "Press Ctrl+C to stop"
+    wait
 fi
-
-echo ""
-echo "Press Ctrl+C to stop"
-echo ""
-
-# Wait for processes
-wait

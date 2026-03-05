@@ -354,14 +354,14 @@ class MyWhisperService:
 def main():
     """Run the service standalone."""
     import argparse
-    
+
     parser = argparse.ArgumentParser(description="My Whisper Service")
     parser.add_argument("--no-overlay", action="store_true", help="Disable overlay window")
     args = parser.parse_args()
-    
+
     service = MyWhisperService(with_overlay=not args.no_overlay)
     service.start()
-    
+
     # Keep running
     try:
         import time

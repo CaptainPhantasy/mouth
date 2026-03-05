@@ -257,6 +257,20 @@ def main():
     tray_menu.addAction(quit_action)
     
     tray_icon = QSystemTrayIcon()
+    icon_path = Path(__file__).parent.parent / "assets" / "logo.png"
+    if icon_path.exists():
+        tray_icon.setIcon(QIcon(str(icon_path)))
+    else:
+        # Fallback: create a simple colored icon
+        from PyQt6.QtGui import QPixmap, QColor, QPainter
+        px = QPixmap(22, 22)
+        px.fill(QColor(0, 0, 0, 0))
+        painter = QPainter(px)
+        painter.setBrush(QColor("#EF4444"))
+        painter.setPen(QColor("#EF4444"))
+        painter.drawEllipse(3, 3, 16, 16)
+        painter.end()
+        tray_icon.setIcon(QIcon(px))
     tray_icon.setContextMenu(tray_menu)
     tray_icon.setToolTip(f"{APP_NAME}")
     tray_icon.show()
