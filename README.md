@@ -52,13 +52,13 @@ Built in a garage in Brown County, Indiana. Powered by spite and caffeine.
 
 ```bash
 # Clone it
-git clone https://github.com/floydslabs/mouth.git
+git clone https://github.com/CaptainPhantasy/mouth.git
 cd mouth
 
 # Set it up
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e ".[dev]"
 
 # Initialize database
 python src/db/migrate.py
@@ -95,7 +95,7 @@ python src/main.py
 ```bash
 ./run.sh --ui
 ```
-Opens Streamlit UI at http://localhost:8501
+Opens Streamlit UI at http://localhost:8662
 
 ### Full Experience (service + UI)
 ```bash

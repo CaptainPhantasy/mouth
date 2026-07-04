@@ -61,6 +61,11 @@ logs/
 *.bak
 
 # Internal docs (not for public repo)
+.floyd/
+.supercache
+.supercache/
+Issues/
+SSOT/
 DETERMINISTIC_BUILD_PROMPT.md
 HANDOFF.md
 STT_ANALYSIS_REPORT.md

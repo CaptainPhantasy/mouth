@@ -18,13 +18,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Notes Workspace**: Built-in personal notes with full CRUD operations
 - **Overlay Window**: Always-on-top window showing recent transcripts
 - **Batch Transcription**: Upload and transcribe multiple audio files at once
-- **Streamlit Web UI**: Full-featured web interface at http://localhost:8501
+- **Streamlit Web UI**: Full-featured web interface at http://localhost:8662
 - **5-Tab Interface**: Home, History, Dictionary, Notes, Settings
 - **Scheduled Backups**: Daily database backup at noon
 - **Automatic Cleanup**: History older than 14 days cleaned up daily at 3am
 - **Accessibility Permission Check**: Warns if Accessibility not granted for text injection
 - **Structured Logging**: All output goes to ~/.mywhisper/logs/mouth.log with rotation
 - **CLI Version Flag**: Run with `--version` to check version
+- **MOUTH.app Launcher**: App-bundle startup wrapper with service/UI modes, auto-start support, and watchdog-oriented service recovery
+- **Release Packaging Metadata**: Python wheel/sdist metadata now declares runtime dependencies and a development extra for tests/builds
 
 ### Security
 
@@ -36,11 +38,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - macOS only (requires Accessibility permission for hotkey and injection)
 - Python 3.10+ required
+- Release package is a Python wheel/sdist built from `pyproject.toml`; macOS users still need PortAudio available for `pyaudio`
 
 ### Dependencies
 
 - openai-whisper - Speech recognition
 - PyQt6 - Native UI framework
+- PyObjC - Native macOS menu bar integration
+- pandas - Streamlit data display support
 - Streamlit - Web UI
 - SQLAlchemy - Database ORM
 - APScheduler - Background job scheduling
